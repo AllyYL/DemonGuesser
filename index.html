@@ -1,0 +1,1045 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Demons of Protection</title>
+  <link rel="preconnect" href="https://{s}.tile.openstreetmap.org">
+  <link rel="preconnect" href="https://unpkg.com">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@700&display=swap" rel="stylesheet">
+  <style>
+    /* Critical: never let the game render on first paint */
+    .wrap { display: none; }
+    .wrap.is-visible { display: flex; }
+    #postGameSkipBtn {
+      font-weight: bold;
+      transition: outline 0.15s, box-shadow 0.15s;
+    }
+    #postGameSkipBtn:hover, #postGameSkipBtn:focus {
+      outline: 3px solid #dc143c;
+      box-shadow: 0 0 0 2px #dc143c44;
+      font-weight: bold;
+    }
+  </style>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+  <link rel="stylesheet" href="style.css"/>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script type="module" src="https://unpkg.com/@google/model-viewer/dist/model-viewer.min.js"></script>
+</head>
+<body>
+  <!-- Splash Overlay -->
+  <div id="splash" aria-hidden="true" style="display:none;">
+    <video id="splashVideo" autoplay playsinline preload="auto" poster="">
+      <source src="holder.mp4" type="video/mp4">
+      <!-- Fallback text -->
+      Your browser does not support the video tag.
+    </video>
+    <button id="skipBtn" type="button">Skip</button>
+  </div>
+
+  <!-- Intro Overlay -->
+  <div id="intro" aria-hidden="true" style="display:none; position:relative; overflow:hidden;">
+  <video id="intro-bg-video" autoplay muted loop playsinline preload="auto" poster=""
+         style="position:absolute; inset:0; width:100vw; height:100vh; object-fit:cover; z-index:0; pointer-events:none; opacity:0.3;">
+    <source src="title.mp4" type="video/mp4">
+  </video>
+
+  <div class="intro-inner" style="position:relative; z-index:1;">
+    <div class="intro-chinese" style="font-family: 'Noto Serif SC', serif; font-size: 2.2em; color: #e9eef3; letter-spacing: 0.2em; margin-bottom: 10px; text-shadow: 0 2px 14px rgba(0,0,0,0.45);">畏兽；卫兽</div>
+    <div class="intro-title">Demons of Protection</div>
+    <div id="intro-continue" style="opacity:0; pointer-events:none; font-size:20px; margin-top:32px; color:#dc143c; font-family:inherit; font-weight:600; letter-spacing:1px;">[click to continue]</div>
+  </div>
+  </div>
+
+  <!-- Difficulty Select Overlay -->
+  <div id="difficulty" aria-hidden="true" style="display:none;">
+    <div class="diff-inner">
+      <div class="diff-title">Choose Difficulty</div>
+      <div class="diff-grid">
+        <button class="diff-btn" data-mode="easy">Novice</button>
+        <button class="diff-btn" data-mode="normal">Monk</button>
+        <button class="diff-btn" data-mode="impossible">Buddha</button>
+        <button class="diff-btn" data-mode="endless">Endless</button>
+        <button class="diff-btn" data-mode="practice">Meditation</button>
+      </div>
+      <div class="diff-hint">You can change difficulty later from the header.</div>
+    </div>
+  </div>
+
+  <!-- Main Menu Overlay -->
+  <div id="menu" aria-hidden="true" style="display:none;">
+    <img src="merchdesign.png" alt="Merch Design Left" style="position:absolute; inset:0; left:-32%; width:100%; height:100%; object-fit:contain; z-index:0; opacity:0.18; pointer-events:none;" />
+    <img src="merchdesign.png" alt="Merch Design Center" style="position:absolute; inset:0; width:100%; height:100%; object-fit:contain; z-index:0; opacity:0.18; pointer-events:none;" />
+    <img src="merchdesign.png" alt="Merch Design Right" style="position:absolute; inset:0; left:32%; width:100%; height:100%; object-fit:contain; z-index:0; opacity:0.18; pointer-events:none;" />
+    <img src="camlablogo.png" alt="CAMLab Logo" style="position:absolute; bottom:18px; left:18px; z-index:10; width:150px; height:auto; opacity:0.85; pointer-events:none;" />
+    <div class="menu-inner">
+      <div class="menu-eyebrow">Fantastic Demons and Where to Find Them</div>
+      <div class="menu-title">DemonGuessr</div>
+      <div class="menu-sub">Find the origins of relics scattered across the world. Choose your path.</div>
+      <div class="menu-grid">
+        <button class="menu-btn" data-mode="easy">
+          <div class="m-title">Novice</div>
+          <div class="m-sub">Find the artifact within a 1000 mile radius circle.</div>
+        </button>
+        <button class="menu-btn" data-mode="normal">
+          <div class="m-title">Monk</div>
+          <div class="m-sub">Standard difficulty; Balanced challenge and pacing.</div>
+        </button>
+        <button class="menu-btn" data-mode="impossible">
+          <div class="m-title">Buddha</div>
+          <div class="m-sub">Only receive points if you are within 100 miles of the artifact.</div>
+        </button>
+        <button class="menu-btn" data-mode="endless">
+          <div class="m-title">Endless</div>
+          <div class="m-sub">Keep playing until you reach 1,000,000 points.</div>
+        </button>
+      </div>
+      <div class="menu-practice-row">
+        <button class="menu-btn" data-mode="practice">
+          <div class="m-title">Meditation</div>
+          <div class="m-sub">No points, just exploration.</div>
+        </button>
+      </div>
+      <div class="menu-foot" id="menuFoot"></div>
+      <div class="menu-foot" style="font-size:13px; color:#aaa; margin-top:2px;">3D models may not be entirely accurate and are for reference only</div>
+      <button id="creditsBtn" style="position:absolute; bottom:18px; right:18px; z-index:10; font-size:11px; padding:4px 10px; border-radius:8px; background:#222a33; color:#aaa; border:1px solid #333; opacity:0.7; cursor:pointer;">Credits</button>
+    </div>
+  </div>
+  <div id="creditsModal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.45); z-index:999999; align-items:center; justify-content:center;">
+    <div style="background:#181a1e; color:#e9e9f3; border-radius:12px; padding:28px 32px; max-width:90vw; max-height:70vh; box-shadow:0 8px 40px #000a; font-size:15px; text-align:center; position:relative;">
+      <button id="closeCredits" style="position:absolute; top:10px; right:14px; background:none; border:none; color:#aaa; font-size:18px; cursor:pointer;">&times;</button>
+      <div>Made by CAMLab 2025 August interns Aaron Bai, Christina Xiao, and Charles He under the esteemed mentorship of Jiahe Wang</div>
+    </div>
+  </div>
+  <div id="postGameSplash" aria-hidden="true" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.95); z-index:999999; align-items:center; justify-content:center; flex-direction:column;">
+    <video id="postGameSplashVideo" autoplay muted playsinline preload="auto" style="max-width:90vw; max-height:80vh; border-radius:16px; box-shadow:0 8px 40px #000a; background:#000;" poster="">
+      <source src="ending.mp4" type="video/mp4">
+      Your browser does not support the video tag.
+    </video>
+    <button id="postGameSkipBtn" type="button" style="margin-top:24px; font-size:18px; padding:8px 32px; border-radius:10px; background:#222a33; color:#eee; border:1px solid #333; opacity:0.85; cursor:pointer;">Continue</button>
+  </div>
+
+<!-- Game -->
+<div class="wrap">
+    <header>
+     <div class="title">DemonGuessr</div>
+      <div class="status"><span id="round">Round 1</span> • Total score: <strong id="total">0</strong>
+        <select id="modeSelect" class="mode-select" aria-label="Difficulty">
+          <option value="easy">Novice</option>
+          <option value="normal" selected>Monk</option>
+          <option value="impossible">Buddha</option>
+          <option value="endless">Endless</option>
+          <option value="practice">Meditation</option>
+        </select>
+        <button id="menuBtn" class="btn btn-quiet" style="margin-left:8px;">Main Menu</button>
+      </div>
+    </header>
+
+    <div class="main">
+      <div class="panel">
+        <div class="imgbox">
+          <img id="artifact-img" alt="Artifact image">
+          <model-viewer id="artifact-3d" src="" alt="3D Model" auto-rotate camera-controls style="display:none; width:100%; height:320px; background:#181a1e; border-radius:10px;"></model-viewer>
+          <button id="toggle3DView" class="btn btn-quiet" style="display:none; position:absolute; top:16px; right:16px; z-index:3;">3D View</button>
+      </div>
+      <div class="caption">
+        <div>
+          <div id="artifact-title" style="font-weight:700;">—</div>
+          <div id="artifact-sub" style="opacity:.8; font-size:13px">Click the map to guess where this artifact is from.</div>
+        </div>
+        <div class="btn-row">
+          <button class="btn" id="guessBtn" disabled>Make Guess</button>
+          <button class="btn btn-quiet" id="skipRoundBtn" disabled>Skip Round</button>
+        </div>
+      </div>
+      <div class="results" id="results"></div>
+    </div>
+    <div id="map" class="panel"></div>
+  </div>
+
+  <div class="footer" style="padding:10px 14px;">
+    <button class="btn" id="nextBtn" disabled>Next Round</button>
+    <button class="btn" id="restartBtn" style="display:none; margin-left:8px; background:#0f141a; border:1px solid #222a33;">Restart</button>
+  </div>
+</div>
+  <audio id="titleMusic" src="titlemusic.mp3" preload="auto"></audio>
+  <audio id="gameMusic" preload="auto"></audio>
+</body>
+
+
+<script>
+// Game
+const DATA = [
+  {
+    "title": "Labubu",
+    "place": "Beijing, China",
+    "lat": 39.999621737832435,
+    "lon": 116.48924432168549,
+    "img": "asset/Labubu-Beijing.jpg"
+  },
+  {
+    "title": "Onigawara", 
+    "place": "Dazaifu, Kyushu, Japan", 
+    "lat": 33.5136, 
+    "lon": 130.5267, 
+    "img": "asset/Onigawara-Dazaifu.jpg"
+  },
+  {"title": "Onigawara", 
+  "place": "Heijō Palace, Nara, Japan", 
+  "lat": 34.6865, 
+  "lon": 135.7943, 
+  "img": "asset/Onigawara-HeijoPalace.png"
+  },
+  {
+    "title": "Lamassu", 
+    "place": "Nimrud, Iraq", 
+    "lat": 36.09, "lon": 43.33, 
+    "img": "asset/Lamassu-Nimrud.jpg"
+  },
+  {
+    "title": "Bes", 
+    "place": "Temple of Hathor, Dendera, Egypt", 
+    "lat": 26.1417, 
+    "lon": 32.6692, 
+    "img": "asset/Bes-Dendera.png"
+  },
+  {
+    "title": "Bes", 
+    "place": "Egypt", 
+    "lat": 26.8206, 
+    "lon": 30.8025, 
+    "img": "asset/Bes-Egypt.jpg"
+  },
+  {
+    "title": "Yaksha (Guardian Giant)", 
+    "place": "Grand Palace, Bangkok, Thailand", 
+    "lat": 13.75, 
+    "lon": 100.4913, 
+    "img": "asset/Yaksha-ThailandGrandPalace.jpg"
+  },
+  {
+    "title": "Dvarapala", 
+    "place": "East Java, Indonesia", 
+    "lat": -7.2504, 
+    "lon": 112.7688, 
+    "img": "asset/Dvarapala-EastJava.jpg"
+  },
+  {
+    "title": "Dvarapala", 
+    "place": "Plaosan Complex, Indonesia", 
+    "lat": -7.7406, 
+    "lon": 110.5046, 
+    "img": "asset/Dvarapala-Plaosan.png"
+  },
+  {"title": "Yaksha", 
+  "place": "Trà Kiệu, Quảng Nam, Vietnam", 
+  "lat": 15.783, 
+  "lon": 108.166, 
+  "img": "asset/Yaksha-TraKieu.jpg"
+  },
+  {"title": "Yaksha", 
+  "place": "Wat Arun Temple, Bangkok, Thailand", 
+  "lat": 13.7439, 
+  "lon": 100.4884, 
+  "img": "asset/Yaksha-WatArun.png"
+  },
+  {"title": "Pushou", 
+  "place": "China", 
+  "lat": 35.8617, 
+  "lon": 104.1954, 
+  "img": "asset/Pushou-China.png"
+  },
+  {"title": "Grotesque", 
+  "place": "France", 
+  "lat": 46.2276, 
+  "lon": 2.2137, 
+  "img": "asset/Grotesque-France.png"
+  },
+  {"title": "Sphinx", 
+  "place": "Vulci, Italy", 
+  "lat": 42.4241, 
+  "lon": 11.6311, 
+  "img": "asset/Sphinx-Vulci.png"
+  },
+  {"title": "Weishou", 
+  "place": "Northern Group, Xiangtangshan Caves, Hebei, China", 
+  "lat": 36.53381759949799, 
+  "lon": 114.1594650933204, 
+  "img": "asset/Weishou-Xiangtangshan1.png"
+  },
+  {"title": "Weishou", 
+  "place": "Northern Group, Xiangtangshan Caves, Hebei, China", 
+  "lat": 36.53381759949799, 
+  "lon": 114.1594650933204, 
+  "img": "asset/Weishou-Xiangtangshan2.png"
+  }
+];
+function shuffle(arr) {
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
+}
+
+function buildRounds() { return shuffle([...DATA]); }
+let rounds = buildRounds();
+let current = -1,
+    total = 0,
+    guessMarker = null,
+    actualMarker = null,
+    line = null,
+    clickedLatLng = null,
+    mode = 'normal',
+    gameOver = false,
+    roundNumber = 0,
+    hintCircle = null;
+
+const crimsonIcon = new L.Icon({
+  iconUrl: 'https://raw.githubusercontent.com/pointhi/leaflet-color-markers/master/img/marker-icon-red.png',
+  shadowUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-shadow.png',
+  iconSize: [25, 41],
+  iconAnchor: [12, 41],
+  popupAnchor: [1, -34],
+  shadowSize: [41, 41]
+});
+
+const map = L.map('map', { zoomControl: true }).setView([20, 0], 2);
+
+L.tileLayer(
+  'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
+  { maxZoom: 19, attribution: '&copy; OpenStreetMap' }
+).addTo(map);
+
+map.on('click', (e) => {
+  if (document.getElementById('guessBtn').disabled) return;
+  clickedLatLng = e.latlng;
+  if (guessMarker) map.removeLayer(guessMarker);
+  guessMarker = L.marker(e.latlng, { draggable: true, icon: crimsonIcon }).addTo(map);
+  guessMarker.on('dragend', ev => {
+    clickedLatLng = ev.target.getLatLng();
+  });
+});
+
+function haversine(a, b, c, d) {
+  const R = 6371;
+  const rad = x => x * Math.PI / 180;
+  const dLat = rad(c - a);
+  const dLon = rad(d - b);
+  const aa =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(rad(a)) * Math.cos(rad(c)) * Math.sin(dLon / 2) ** 2;
+  return 2 * R * Math.atan2(aa ** 0.5, (1 - aa) ** 0.5);
+}
+
+function scoreFromDistance(distanceKm, modeName) {
+  const clamped = Math.min(distanceKm, 20000);
+  // Tuning per difficulty: higher decay means points drop off faster
+  const config = {
+    easy:       { max: 5000, decay: 10   },
+    normal:     { max: 5000, decay: 10  },
+    impossible: { max: 5000, decay: 20  },
+    endless:    { max: 5000, decay: 10  },
+    practice:   { max: 0,    decay: 10  }
+  };
+  const { max, decay } = config[modeName] || config.normal;
+  if (modeName === 'impossible' && clamped > 160.934) {
+    return 0;
+  }
+  const score = max * Math.exp(-decay * (clamped / 20000));
+  return Math.max(0, Math.round(score));
+}
+
+function loadRound() {
+  // If we're starting a new run after game over, ensure state is clean
+  gameOver = false;
+  current += 1;
+
+  if (current >= rounds.length) {
+    if (mode === 'endless') {
+      rounds = buildRounds();
+      current = 0;
+    } else {
+      gameOver = true;
+      document.getElementById('artifact-title').textContent = 'Game complete!';
+      document.getElementById('artifact-sub').textContent =
+        (mode === 'practice') ? 'You completed practice mode!' : `You scored a total of ${total} points. Good job!`;
+      document.getElementById('artifact-img').src = '';
+      document.getElementById('guessBtn').disabled = true;
+      const nextBtnEl = document.getElementById('nextBtn');
+      nextBtnEl.disabled = false;
+      nextBtnEl.textContent = 'Play Again';
+      const restartBtnEl = document.getElementById('restartBtn');
+      if (restartBtnEl) restartBtnEl.style.display = 'inline-block';
+      const modeSel = document.getElementById('modeSelect');
+      if (modeSel) modeSel.disabled = false;
+
+      if (mode !== 'practice') {
+        // Show post-game splash, then leaderboard
+        showPostGameSplash(() => renderLeaderboard(total, rounds.length, mode));
+      } else {
+        document.getElementById('results').innerHTML = '';
+      }
+      return;
+    }
+  }
+
+  const r = rounds[current];
+  roundNumber += 1;
+  document.getElementById('round').textContent = (mode === 'endless')
+    ? `Round ${roundNumber} (Endless)`
+    : `Round ${current + 1} of ${rounds.length}`;
+  document.getElementById('artifact-img').src = r.img;
+  document.getElementById('artifact-title').textContent = r.title;
+  document.getElementById('artifact-sub').textContent = 'Click the map to guess where this artifact is from.';
+  document.getElementById('results').innerHTML = '';
+  document.getElementById('guessBtn').disabled = false;
+  document.getElementById('skipRoundBtn').disabled = false;
+  document.getElementById('nextBtn').disabled = true;
+  document.getElementById('nextBtn').textContent = 'Next Round';
+  const restartBtnEl = document.getElementById('restartBtn');
+  if (restartBtnEl) restartBtnEl.style.display = 'none';
+  clickedLatLng = null;
+
+  if (guessMarker) { map.removeLayer(guessMarker); guessMarker = null; }
+  if (actualMarker) { map.removeLayer(actualMarker); actualMarker = null; }
+  if (line)        { map.removeLayer(line);         line = null; }
+  if (hintCircle) { map.removeLayer(hintCircle); hintCircle = null; }
+
+  if (mode === 'easy') {
+    // Place a random point within 1500 miles (2414.02 km) of the target
+    const r = rounds[current];
+    const radiusKm = 2414.02;
+    // Random bearing and distance
+    const bearing = Math.random() * 2 * Math.PI;
+    const distance = Math.random() * radiusKm;
+    // Haversine formula for destination point
+    const R = 6371;
+    const lat1 = r.lat * Math.PI / 180;
+    const lon1 = r.lon * Math.PI / 180;
+    const lat2 = Math.asin(Math.sin(lat1) * Math.cos(distance / R) + Math.cos(lat1) * Math.sin(distance / R) * Math.cos(bearing));
+    const lon2 = lon1 + Math.atan2(Math.sin(bearing) * Math.sin(distance / R) * Math.cos(lat1), Math.cos(distance / R) - Math.sin(lat1) * Math.sin(lat2));
+    const centerLat = lat2 * 180 / Math.PI;
+    const centerLon = lon2 * 180 / Math.PI;
+    hintCircle = L.circle([centerLat, centerLon], { radius: radiusKm * 1000, color: '#dc143c', fillOpacity: 0.1 }).addTo(map);
+  }
+
+  map.setView([20, 0], 2);
+  if (mode === 'practice') {
+    document.getElementById('total').textContent = 'N/A';
+  } else {
+    document.getElementById('total').textContent = total;
+  }
+
+  // 3D model logic
+  const imgEl = document.getElementById('artifact-img');
+  const modelEl = document.getElementById('artifact-3d');
+  const toggle3D = document.getElementById('toggle3DView');
+  // Derive model file name from image file name
+  let imgName = r.img.split('/').pop().replace(/\.[a-zA-Z0-9]+$/, '');
+  let modelPath = `c3m/${imgName}.glb`;
+  // Check if the .glb file exists by trying to load it
+  fetch(modelPath, { method: 'HEAD' }).then(resp => {
+    if (resp.ok) {
+      modelEl.src = modelPath;
+      toggle3D.style.display = '';
+      toggle3D.textContent = '3D';
+      modelEl.style.display = 'none';
+      imgEl.style.display = '';
+    } else {
+      modelEl.src = '';
+      toggle3D.style.display = 'none';
+      modelEl.style.display = 'none';
+      imgEl.style.display = '';
+    }
+  }).catch(err => {
+    modelEl.src = '';
+    toggle3D.style.display = 'none';
+    modelEl.style.display = 'none';
+    imgEl.style.display = '';
+  });
+  toggle3D.onclick = function() {
+    if (modelEl.style.display === 'none') {
+      modelEl.style.display = '';
+      imgEl.style.display = 'none';
+      toggle3D.textContent = '2D';
+    } else {
+      modelEl.style.display = 'none';
+      imgEl.style.display = '';
+      toggle3D.textContent = '3D';
+    }
+  };
+}
+
+// --- Artifact Descriptions ---
+// Paste your descriptions below. Use the image filename (without extension) as the key.
+const ARTIFACT_DESCRIPTIONS = {
+  'Bes-Dendera': "Monster: Bes\nTime Period: 332–30 BCE (Ptolemaic Period)\nLocation: Temple of Hathor, Dendera, Egypt\nMaterial: Sandstone\n\nBes, a minor yet significant deity in ancient Egyptian religion, was known as a protector of households, women, and children. Often depicted as a dwarf with a lion-like face, Bes appeared grotesque yet benevolent, combining comic charm with apotropaic power.\nThe Dendera Temple Complex, located about 2.5 kilometers (1.6 miles) southeast of modern Dendera, is one of the best-preserved temple sites in Egypt. The presence of Bes within this space, especially in the birthing areas of the Temple of Hathor, reflects his importance in daily life and domestic rituals, as well as his protective purpose in averting evil. Bes was also one of the very few Egyptian deities depicted in frontal view.",
+  'Bes-Egypt': "Monster: Bes\nTime Period: 1070-712 BCE (Third Intermediate Period, Dynasty 21–24)\nLocation: Egypt\nMaterial: Faience\nCurrent Location: The Met Fifth Avenue in Gallery 127\nDimensions: H. 3.7 × W. 2 × D. 1.2 cm (1 7/16 × 13/16 × 1/2 in.)\n\nMany ancient Egyptian amulets featured a diminutive being, characterized by a lion's mane, ears, and tail, and often crowned with a plumed headdress. This being is thought to be the Egyptian god Bes, whose primary domain was the household. He is believed to have guarded against evil with music, knives, and the sa sign, watching over the occupants of the house. He was particularly protective of women and children, which over time granted him a protective role at the birth houses of some temples. As the protector of households, the image of Bes was a popular amulet at the time. This particular artifact is made of blue faience, a type of ceramic known for its bright-coloured reflective glaze.",
+  'Dvarapala-EastJava': "Monster: Dvarapala (Door Guardian)\nTime Period: 14th–15th century\nLocation: East Java, Indonesia\nCurrent Location: Minneapolis Institute of Art\nMaterial: Andesite\nDimension: 19 1/2 × 12 × 10 3/8 in. (49.5 × 30.5 × 26.4 cm)\n\nOn the Indonesian island of Java, both Buddhist and Hindu temples incorporated the Indian architectural motif of guardian figures. These statues were placed often in pairs at the entrances of temple complexes to safeguard the sacred inner sanctum, symbolizing the boundary between the sacred and temporal. This particular sculpture of a Dvarapala (from dvara, meaning door, and pala, meaning protector) was carved from soft volcanic stone native to Java. Characterized by a fierce expression— bulging eyes, prominent fangs, and a tightly gripped club— Dvarapalas gained widespread prominence during the Majapahit dynasty (1293-1526) in eastern Java.",
+  'Dvarapala-Plaosan': "Monster: Dvarapala (Door Guardian)\nTime Period: Mid 9th century\nLocation: Plaosan Temple, Central Java, Indonesia\nCurrent Location: In situ at Candi Plaosan, Klaten, Central Java\nMaterial: Andesite stone\nDimensions: Exact size unknown; comparable Dvarapala statues in Java range up to 12 feet tall\n\nThis towering Dvarapala is one of the guardian figures stationed at the entrance of Candi Plaosan, a 9th-century Buddhist temple complex built by Pramodhawardhani, the queen consort of King Rakai Pikatan of the Mataram Kingdom. Depicted wielding a mace, a symbol of strength and divine protection, this figure was believed to defend the temple from malevolent forces.\n\nDvarapalas were traditionally placed outside sacred sites and royal compounds throughout Southeast Asia to protect the sanctity of the inner space. Their intimidating presence signaled spiritual guardianship, while also reflecting the influence of Indian religious iconography in early Javanese temple architecture.",
+  'Grotesque-France': "Monster: Grotesque\nTime Period: 15th Century\nLocation: France\nCurrent Location: Metropolitan Museum of Art\nMaterial: Copper alloy\nDimensions: 2 3/8 x 1 3/8 x 1 3/4 in. (6 x 3.5 x 4.4 cm)\n\nGrotesques are fantastic or mythical figures carved from stone that are fixed to the walls or roofs of buildings. Originating from Roman ornamental decorations, grotesques are characterized by their unnatural, ugly or distorted forms, which lends the word its use as an adjective describing ugliness and distortion. Grotesques gained prominence in Europe during the Renaissance, in junction with the growth of the gothic architecture style. They are commonly seen in religious structures such as cathedrals (Notre-Dame de Paris and the Florence Cathedral being notable examples), and are also known as gargoyles (though gargoyles refer specifically to figures that drain water from the sides of buildings).\n\nGrotesques are believed to have the power to ward off malevolent spirits, guarding the sacred space within the cathedral and protecting those inside. Since churches were often the tallest structures of the period and loomed over entire towns, their grotesques not only protected the church itself but the entire town, and also served as watchful eyes for any potential acts of blasphemy.",
+  'Labubu-Beijing': "Monster: Labubu\nDate: 21st Century\nLocation: Created by Beijing-based toy company\nCurrent Location: Various private collections and designer toy retailers around the world\nMaterial: Painted vinyl and plastic\nDimensions: Approximately 4–8 inches tall, depending on the version\n\nCreated by Hong Kong artist Kasing Lung and produced by China-based retailer Pop Mart, Labubu dolls merge childlike innocence with grotesque exaggeration. The figure draws inspiration from both traditional monster motifs and contemporary character design.\n\nProduced in limited-edition, collectible releases, often blind-boxed, Labubu figures have recently gained an explosive following across the world, in China, Japan, Southeast Asia and the US. Many fans have begun attaching them on bags or wearing them as accessories, granting the Labubu a guardian-like role.",
+  'Lamassu-Nimrud': "Monster: Lamassu\nTime Period: 865-860 BCE (Ashurnasirpal II)\nLocation: North West Palace, Nimrud, Iraq\nCurrent Location: The British Museum\nMaterial: Gypsum\nDimensions: H. 350 centimetres; L. 371 centimetres\n\nThe lamassu were ancient Mesopotamian protective beasts, typically depicted as a hybrid creature with a human head, bull or lion body, and bird wings. They were often placed as guardians at the entrances of Assyrian cities, palaces and important sites.\n\nThis particular statue is crafted out of gypsum, featuring a human headed winged lion. It was one of a pair of Lamassu that originally flanked the doorway of the throne room in the North West palace of Ashurnasirpal in Nimrud, Iraq. The Lamassu, through its magic, was thought to provide magical protection for the palace and its inhabitants. The five legs depicted suggest that the beast was intended to be viewed from the front or side. and not at an intermediate angle. Textual inscriptions can be seen under and around its body.",
+  'Onigawara-Dazaifu': "Monster: Onigawara\nTime Period: 720-750 CE (Nara period)\nLocation: Dazaifu, Kyushu, Japan\nCurrent Location: Kyushu Historical Museum\nMaterial: Fired earthenware\nDimensions: Around 48.5 cm height, 43.5 cm width, 5-15 cm thick (~1.5 feet tall)\n\nOnigawara (鬼瓦) roof tiles, which portrayed grotesque monsters such as ogres or demons, are believed by the Japanese to ward off evil spirits, bad luck, and natural disasters. The Chinese weishou of Xiangtangshan, which were similarly believed to have protective properties, are thought to be the source for the onigawara’s demonic appearance.\n\nMany onigawara, such as the one depicted, have been excavated at Dazaifu’s landmark historical sites and ruins. From the late 7th to the 12th centuries, Dazaifu served as the imperial headquarters and the political and cultural hub of Kyushu. Works of this period similar in style have been found throughout northern Kyushu near government offices, temples, and shrines and are collectively known as Dazaifu type Onigawara tiles. The appearance and visual history of the Dazaifu Onigawara style roof tile demonstrates the cultural syncretism that resulted from foreign influence and exchange (eg. Korea, Sui/Tang Dynasties of China).",
+  'Onigawara-HeijoPalace': "Monster: Onigawara\nTime Period: circa 700-725 CE (Nara period)\nLocation: Heijō Palace, Nara, Japan\nCurrent Location: Nara National Research Institute for Cultural Properties Collection\nMaterial: Fired earthenware\nDimensions: Around 39.5 cm height, 43.5 cm width, 5-15 cm thick (~1.3 feet tall)\n\nOnigawara (鬼瓦) roof tiles, which portrayed grotesque monsters such as ogres or demons, are believed by the Japanese to ward off evil spirits, bad luck, and natural disasters. The Chinese weishou of Xiangtangshan, which were similarly believed to have protective properties, are thought to be the source for the onigawara’s demonic appearance.\n\nThis style of Onigawara, known as the Heijō Palace type Onigawara Style I-A, is unique among Nara-period demon tiles. In contrast with style II and onwards, which only show a demon face, Style I shows the whole body of the demon, and was made primarily during the first quarter of the 8th century, when Heijō-kyō (Nara) was built. These tiles have great historical significance as they show strong direct cultural influence from the Chinese weishou. Though many Heijō Palace type tiles are intricately designed, most were created to be flat, in a visual modelling style very different from the Dazaifu type tiles.",
+  'Pushou-China': "Monster: Pushou\nTime Period: Late 7th-early 8th Century, Tang dynasty\nLocation: China\nCurrent Location: Harvard University Art Museums/Arthur M. Sackler Museum\nMaterial: Molded white earthenware with cold-painted pigments, gold leaf, and silver leaf\nDimension: H. 44 x W. 50 x D. 17.5 cm (17 5/16 x 19 11/16 x 6 7/8 in.)\n\nThe tradition of producing ceramic tomb sculptures in China endured beyond the fall of the Han dynasty and reached its height in the golden age of the Tang dynasty (618–907). Influenced by foreign and nomadic artistic styles that arrived via the Silk Road, Tang funerary art reflected the cosmopolitan nature of the era. Great ceramic ensembles have been unearthed from tombs, from steeds like horses and camels to depictions of foreign merchants and women. Among these ceramic objects are large monster masks such as this one, which have been discovered on the lintels of tomb entrances, presumably as a means to ward off evil. The monster’s fearsome appearance with big bulging eyes, sharp claws, and a wide jaw filled with fangs is a great example of the Chinese belief in “以恶制恶”, where beasts grotesque and “evil” in appearance are used to ward off malevolent spirits.",
+  'Sphinx-Vulci': "Monster: Sphinx\nTime Period: 550-540 BCE (Archaic period)\nLocation: Vulci, Etruria, Italy\nCurrent Location: Harvard University Art Museums/Arthur M. Sackler Museum\nMaterial: Volcanic Rock (Nenfro)\nDimension: 56 x 69 x 25 cm (22 1/16 x 27 3/16 x 9 13/16 in.)\n130 lb.\n\nA sphinx is a mythical creature from the ancient Mediterranean depicted with the head of a human, the body of a lion, and sometimes the wings of a bird. In Greek tradition, they are believed to be treacherous and merciless, with one famously appearance being in the tragedy of Oedipus. In Egypt, the sphinx is however more commonly seen as a benevolent protector, and is commonly associated with the pharaohs.\n\nAcross the Mediterranean, sphinxes were thought of as guardians, and statues of them often flanked the entrances to temples, tombs and important sites. This particular sphinx was placed by an Etruscan family at the entrance to a tomb in Vulci, Italy in the mid-sixth century BCE. The sphinx was meant to guard the tomb from trespassers and evil spirits, as well as protect its master in the afterlife.",
+  'Weishou-Xiangtangshan1': "Monster: Weishou\nTime Period: 550–577 CE (Northern Qi Dynasty)\nLocation: North Cave (Northern Group), Xiangtangshan, Hebei, China\nCurrent Location: National Museum of Asian Art\nMaterial: Limestone\nDimensions: H. 79 cm, W. 53.3 cm, D. 30.5 cm\n\nThis sculpture represents a weishou, or kneeling winged monster, an apotropaic figure found beneath lotus pedestals at the base of columns in the Xiangtangshan cave temples. The complex of Buddhist caves in Xiangtangshan are home to a large body of important works of art made during the Northern Qi dynasty.\n\nThese grotesque beings were intentionally awkward in appearance, as they embodied unruly or harmful spirits that had been subdued, their subjugation serving to underscore the Buddha’s spiritual power and the ability to tame chaos and harness it in the service of good. Its fantastical form and intentionally repellent features highlight its apotropaic role: to ward off malevolent forces and protect the sanctity of the Buddha and Dharma. As such, the weishou served both symbolic and structural functions, supporting the architecture of the caves while warding off evil.\n\nThe presence of this weishou speaks to broader traditions of spiritual protection in Chinese Buddhist cave sites, where fearsome imagery reassured visitors of the triumph of order, faith, and enlightenment over disorder and malevolent forces.\n\nThe Xiangtangshan Caves (lit. 'Mountain of the Echoing Halls Caves') are a group of Buddhist cave temples located near the city of Handan, in China’s Hebei province. The caves date back to the Northern Qi in the mid-6th Century, and were carved into dense limestone cliffs of the Taihang mountains, having been commissioned by Wen Xuan, first emperor of the Northern Qi. There are a total of 36 caves, clustered in three groups: the Northern group, the Southern group, and a site at Shuiyusi known as \"Little Xiangtangshan\".",
+  'Weishou-Xiangtangshan2': "Monster: Weishou\nTime Period: 550–577 CE (Northern Qi Dynasty)\nLocation: Middle Cave (Northern Group) , Xiangtangshan, Hebei, China\nCurrent Location: Freer Gallery of Art, Smithsonian Institution, Washington, D.C.\nMaterial: Limestone (freestanding sculpture)\nDimensions: H. 88.4 cm × W. 47.3 cm × D. 28.5 cm\n\nThis sculpture represents a weishou, or kneeling winged monster, an apotropaic figure found beneath lotus pedestals at the base of columns in the Xiangtangshan cave temples. This particular creature once stood at the base of the front right central pillar in the Middle Cave of the Xiangtangshan cave-temple complex.\n\nThese grotesque beings, with their lion-like heads, winged backs, and human-like bodies, were intentionally awkward in appearance. Its fantastical form and intentionally repellent features highlight its apotropaic role: to ward off malevolent forces and protect the sanctity of the Buddha and Dharma. As such, the weishou served both symbolic and structural functions, supporting the architecture of the caves while warding off evil.\n\nEach surviving guardian is unique, showing the individualized attention given to these protective figures. Though grotesque in form, their presence beneath sacred spaces symbolized the power of Buddhist enlightenment to subdue chaos and turn hostile forces toward protective ends.\n\nThe Xiangtangshan Caves (lit. 'Mountain of the Echoing Halls Caves') are a group of Buddhist cave temples located near the city of Handan, in China’s Hebei province. The caves date back to the Northern Qi in the mid-6th Century, and were carved into dense limestone cliffs of the Taihang mountains, having been commissioned by Wen Xuan, first emperor of the Northern Qi. There are a total of 36 caves, clustered in three groups: the Northern group, the Southern group, and a site at Shuiyusi known as \"Little Xiangtangshan\".",
+  'Yaksha-ThailandGrandPalace': "Monster: Yaksha\nTime Period: 14th century\nLocation: Temple of the Emerald Buddha, Bangkok, Thailand\nMaterial: Tile\nDimension: 16 ft (5 m) tall\n\nThe Grand Palace in Bangkok, Thailand, plays host to numerous Yakshas of varying sizes, particularly at the Temple of the Emerald Buddha (Wat Phra Kaew). These figures, appearing in Hindu, Jain and Buddhist texts, are believed to protect the temple and its sacred objects from evil spirits. In Thailand, yakshas are an important feature of art and architecture, and are common as guardians to the gates of Buddhist temples since at least the 14th century. Though depicted as fearsome beings, with big bulging eyes, protruding fangs and holding weapons, they are generally seen as benevolent protectors.\n\nThere are six main pairs of large yakshas at the Grand Palace in Bangkok, with many smaller ones holding up walls, roofs and decor. Decorated opulently with colourful tiles and gold engraving, they also serve as a symbol of wealth and prestige.",
+  'Yaksha-TraKieu': "Monster: Yaksha\nTime Period: Early 6th century\nLocation: Tra Kieu, Central Vietnam\nCurrent Location: Museum of Cham Sculpture, Da Nang, Vietnam\nMaterial: Sandstone\nDimensions: H. 26 3/4 in. (68 cm); W. 27 9/16 in. (70 cm); D. 6 5/16 in. (16 cm); Wt. 321 lbs (145.6 kg)\n\nThe figure depicted is a yaksha, a nature-spirit derived from Indian tradition. These beings appear in Hindu, Jain and Buddhist texts, serving as guardians in numerous temples of South and Southeast Asia.\n\nThis particular relief was discovered at the urban center of the citadel of Tra Kieu, an early Cham settlement located along the Thu Bon River, upstream from present-day Hoi An.\n\nThis sculpture was created as part of the first phase of Indic-style sculptural production in central Vietnam. Its stylistic features— such as the sturdy build, plump facial features, wig-like curled hairstyle, and elliptical ear ornaments— suggest that the artist was familiar with imagery from Gupta India (ca. 320–550). However, the exact channels through which this influence occurred remains unclear.",
+  'Yaksha-WatArun': "Monster: Yaksha\nTime Period: 17th century\nMaterial: Polychrome Tile\nLocation: Wat Arun Temple, Bangkok, Thailand\n\nWat Arun, also known as the Temple of Dawn, in Bangkok, Thailand, is renowned for its stunning architecture, intricate porcelain decorations, and its prominent location on the Chao Phraya River. As common in Thailand, Wat Arun also features guardian statues called Yakshas at its entrances and along its walls. These Yakshas, depicted as fearsome beings characterized by big bulging eyes, protruding fangs, and holding weapons, are often seen standing or holding up structures, and are believed to protect the temple from evil spirits. Their colourful and intricate designs also served as a symbol of wealth and prestige.",
+};
+// --- End Artifact Descriptions ---
+
+document.getElementById('guessBtn').addEventListener('click', () => {
+  if (!clickedLatLng) {
+    alert('Click on the map to place your guess.');
+    return;
+  }
+  const r = rounds[current];
+  const dist = haversine(clickedLatLng.lat, clickedLatLng.lng, r.lat, r.lon);
+  const s = mode === 'practice' ? 0 : scoreFromDistance(dist, mode);
+  if (mode !== 'practice') {
+    total += s;
+    document.getElementById('total').textContent = total;
+    if (mode === 'endless' && total >= 1000000) {
+      // Endless victory
+      gameOver = true;
+      document.getElementById('artifact-title').textContent = 'Endless threshold reached!';
+      document.getElementById('artifact-sub').textContent = `You amassed ${total.toLocaleString()} points.`;
+      document.getElementById('artifact-img').src = '';
+      document.getElementById('guessBtn').disabled = true;
+      const nextBtnEl = document.getElementById('nextBtn');
+      nextBtnEl.disabled = false;
+      nextBtnEl.textContent = 'Play Again';
+      const restartBtnEl = document.getElementById('restartBtn');
+      if (restartBtnEl) restartBtnEl.style.display = 'inline-block';
+      const modeSel = document.getElementById('modeSelect');
+      if (modeSel) modeSel.disabled = false;
+      document.getElementById('results').innerHTML = '';
+      return;
+    }
+  }
+
+  if (actualMarker) map.removeLayer(actualMarker);
+  actualMarker = L.marker([r.lat, r.lon], {icon: crimsonIcon})
+    .addTo(map)
+    .bindPopup(`${r.title} — ${r.place}`)
+    .openPopup();
+
+  if (line) map.removeLayer(line);
+  line = L.polyline([
+    [clickedLatLng.lat, clickedLatLng.lng],
+    [r.lat, r.lon]
+  ], {color: '#dc143c', weight: 4}).addTo(map);
+
+  map.fitBounds(line.getBounds(), { padding: [30, 30] });
+
+  const firstLine = (mode === 'practice')
+    ? `<div><em>Practice mode</em> — Your guess was <strong>${dist.toFixed(0)}</strong> km away.</div>`
+    : `<div><span class="score">+${s}</span> points — Your guess was <strong>${dist.toFixed(0)}</strong> km away.</div>`;
+  let html = firstLine +
+    `<div style="margin-top:6px; opacity:.9">Correct location: <strong>${r.place}</strong> (approx.)</div>`;
+  // Always append the description last
+  let imgName = r.img.split('/').pop().replace(/\.[a-zA-Z0-9]+$/, '');
+  if (ARTIFACT_DESCRIPTIONS[imgName]) {
+    // Bold key labels in the description
+    let desc = ARTIFACT_DESCRIPTIONS[imgName].replace(/^(Monster:|Time Period:|Location:|Current Location:|Material:|Dimensions?:|Description:)/gm, '<strong>$1</strong>');
+    html += `<div class="artifact-desc">${desc}</div>`;
+  } else {
+    html += `<div class="artifact-desc" style="opacity:0.7; font-style:italic;">No description found for: <span style='color:#dc143c'>${imgName}</span></div>`;
+  }
+  document.getElementById('results').innerHTML = html;
+
+  document.getElementById('artifact-sub').textContent = r.place;
+  document.getElementById('guessBtn').disabled = true;
+  document.getElementById('skipRoundBtn').disabled = true;
+  document.getElementById('nextBtn').disabled = false;
+});
+
+document.getElementById('nextBtn').addEventListener('click', loadRound);
+
+// Skip round: reveal answer, award 0 points (or none in practice), enable next
+document.getElementById('skipRoundBtn').addEventListener('click', () => {
+  if (current < 0 || current >= rounds.length) return;
+  const r = rounds[current];
+  if (actualMarker) map.removeLayer(actualMarker);
+  actualMarker = L.marker([r.lat, r.lon], {icon: crimsonIcon})
+    .addTo(map)
+    .bindPopup(`${r.title} — ${r.place}`)
+    .openPopup();
+  if (line) map.removeLayer(line);
+  if (guessMarker) map.removeLayer(guessMarker);
+  let html = `<div>Round skipped. Correct location: <strong>${r.place}</strong> (approx.)</div>`;
+  let imgName = r.img.split('/').pop().replace(/\.[a-zA-Z0-9]+$/, '');
+  if (ARTIFACT_DESCRIPTIONS[imgName]) {
+    // Bold key labels in the description
+    let desc = ARTIFACT_DESCRIPTIONS[imgName].replace(/^(Monster:|Time Period:|Location:|Current Location:|Material:|Dimensions?:|Description:)/gm, '<strong>$1</strong>');
+    html += `<div class="artifact-desc">${desc}</div>`;
+  } else {
+    html += `<div class="artifact-desc" style="opacity:0.7; font-style:italic;">No description found for: <span style='color:#dc143c'>${imgName}</span></div>`;
+  }
+  document.getElementById('results').innerHTML = html;
+  document.getElementById('artifact-sub').textContent = r.place;
+  document.getElementById('guessBtn').disabled = true;
+  document.getElementById('skipRoundBtn').disabled = true;
+  document.getElementById('nextBtn').disabled = false;
+});
+
+// add skip options + Splash helpers
+function hideSplash() {
+  const splash = document.getElementById('splash');
+  if (!splash) return;
+  splash.classList.add('is-hidden');
+  // Remove from layout after fade
+  setTimeout(() => {
+    splash.style.display = 'none';
+    // After video ends or skip, show main menu
+    showMenu();
+  }, 320);
+}
+
+function showIntro() {
+  const intro = document.getElementById('intro');
+  if (!intro) return;
+  intro.style.display = 'flex';
+  requestAnimationFrame(() => {
+    intro.classList.add('is-visible');
+  });
+  // Do not play any music on the title screen
+  stopTitleMusic();
+  stopGameMusic();
+  // Only allow click to dismiss
+  const dismiss = () => hideIntro();
+  intro.__dismiss = dismiss;
+  intro.addEventListener('click', dismiss);
+  // Blinking caption logic
+  const continueEl = document.getElementById('intro-continue');
+  if (continueEl) {
+    continueEl.style.opacity = 0;
+    continueEl.classList.remove('blink');
+    continueEl.classList.remove('blink-initial');
+    setTimeout(() => {
+      continueEl.style.opacity = 1;
+      continueEl.classList.add('blink-initial');
+      // After the first animation cycle, switch to .blink
+      setTimeout(() => {
+        continueEl.classList.remove('blink-initial');
+        continueEl.classList.add('blink');
+      }, 3500); // match the new animation duration
+    }, 3000);
+  }
+}
+
+function hideIntro() {
+  const intro = document.getElementById('intro');
+  if (!intro) return;
+  if (intro.style.display === 'none') return;
+  intro.classList.add('fade-out');
+  intro.setAttribute('aria-hidden', 'true');
+  // No music to stop here
+  // Hide blinking caption
+  const continueEl = document.getElementById('intro-continue');
+  if (continueEl) {
+    continueEl.style.opacity = 0;
+    continueEl.classList.remove('blink');
+  }
+  setTimeout(() => {
+    intro.style.display = 'none';
+    intro.classList.remove('is-visible', 'fade-out');
+    if (intro.__dismiss) intro.removeEventListener('click', intro.__dismiss);
+    // After title screen, play the video splash
+    stopTitleMusic();
+    stopGameMusic();
+    showSplashAndPlay();
+  }, 700);
+}
+
+function showPostGameSplash(callback) {
+  const splash = document.getElementById('postGameSplash');
+  const video = document.getElementById('postGameSplashVideo');
+  const skip = document.getElementById('postGameSkipBtn');
+  if (!splash || !video || !skip) { callback && callback(); return; }
+  splash.style.display = 'flex';
+  splash.setAttribute('aria-hidden', 'false');
+  // --- Stop all background music ---
+  stopTitleMusic();
+  stopGameMusic();
+  // --- Unmute ending.mp4 audio ---
+  video.muted = false;
+  try { video.currentTime = 0; video.play(); } catch(e) {}
+  let finished = false;
+  function finish() {
+    if (finished) return;
+    finished = true;
+    splash.style.display = 'none';
+    splash.setAttribute('aria-hidden', 'true');
+    video.pause();
+    // --- Restore music state: play title music if menu is visible, else game music if game is visible ---
+    setTimeout(() => {
+      const menu = document.getElementById('menu');
+      const gameWrap = document.querySelector('.wrap');
+      if (menu && menu.style.display !== 'none') {
+        playTitleMusic();
+      } else if (gameWrap && gameWrap.classList.contains('is-visible')) {
+        playGameMusic();
+      }
+    }, 200);
+    callback && callback();
+    video.removeEventListener('ended', finish);
+    skip.removeEventListener('click', finish);
+  }
+  video.addEventListener('ended', finish);
+  skip.addEventListener('click', finish);
+}
+
+(function setupSplash() {
+  const splash = document.getElementById('splash');
+  const video  = document.getElementById('splashVideo');
+  const skip   = document.getElementById('skipBtn');
+
+  if (!splash || !video || !skip) return;
+
+  try { video.pause(); video.currentTime = 0; } catch(e) {}
+
+  // If video ends, hide splash
+  video.addEventListener('ended', hideSplash);
+
+  // Skip button hides splash
+  skip.addEventListener('click', () => {
+    try { video.pause(); } catch(e) {}
+    hideSplash();
+  });
+
+  // Fallback: if autoplay fails or video can’t load, keep overlay but still allow skip
+  // Optional hard timeout to auto-dismiss after N seconds:
+  // setTimeout(hideSplash, 12000); // e.g., 12s max splash
+  // Kick off the intro title at load
+  showIntro();
+})();
+
+// Difficulty / mode selector
+(function setupMode() {
+  const sel = document.getElementById('modeSelect');
+  if (!sel) return;
+  sel.addEventListener('change', (e) => {
+    if (gameOver) {
+      mode = e.target.value;
+    } else {
+      // Prevent changes mid-game
+      sel.value = mode;
+      alert('You can change difficulty after this game.');
+    }
+  });
+})();
+
+// Main Menu overlay
+function showMenu() {
+  const menu = document.getElementById('menu');
+  if (!menu) return;
+  menu.style.display = 'flex';
+  requestAnimationFrame(() => menu.classList.add('is-visible'));
+  stopGameMusic();
+  playTitleMusic();
+}
+
+// Game overlay
+function showGame() {
+  const gameWrap = document.querySelector('.wrap');
+  if (!gameWrap) return;
+  gameWrap.style.removeProperty('display'); // <- clears inline display:none if it ever existed
+  gameWrap.classList.add('is-visible');
+  stopTitleMusic();
+  resetGameMusic();
+  playGameMusic();
+  // Leaflet resize after reveal
+  setTimeout(() => {
+    try { map.invalidateSize(); } catch(e) {}
+  }, 200);
+}
+
+function hideMenu() {
+  const menu = document.getElementById('menu');
+  if (!menu) return;
+  menu.classList.remove('is-visible');
+  setTimeout(() => { menu.style.display = 'none'; }, 250);
+}
+
+(function setupMenu(){
+  const menu = document.getElementById('menu');
+  const menuBtn = document.getElementById('menuBtn');
+  if (menuBtn) {
+    menuBtn.addEventListener('click', () => {
+      if (!gameOver) {
+        const ok = confirm('Are you sure? Going to main menu will reset the game.');
+        if (!ok) return;
+        // Clear current round state and reset game
+        try {
+          if (guessMarker) { map.removeLayer(guessMarker); guessMarker = null; }
+          if (actualMarker) { map.removeLayer(actualMarker); actualMarker = null; }
+          if (line) { map.removeLayer(line); line = null; }
+          if (hintCircle) { map.removeLayer(hintCircle); hintCircle = null; }
+        } catch(e) {}
+        resetGame(true);
+        const ms = document.getElementById('modeSelect');
+        if (ms) ms.disabled = false;
+      }
+      showMenu();
+    });
+  }
+  if (menu) {
+    menu.addEventListener('click', (e) => {
+      const btn = e.target.closest('.menu-btn');
+      if (!btn) return;
+      mode = btn.getAttribute('data-mode') || 'normal';
+      const sel = document.getElementById('modeSelect');
+      if (sel) sel.value = mode;
+      hideMenu();
+      showGame();
+      // After choosing on main menu, play title then video then difficulty if needed
+      // But here we start immediately as difficulty already chosen
+      resetGame(true);
+      loadRound();
+    });
+  }
+})();
+
+function showSplashAndPlay() {
+  const splash = document.getElementById('splash');
+  const video  = document.getElementById('splashVideo');
+  if (!splash || !video) return;
+  splash.classList.remove('is-hidden');
+  splash.style.display = 'block';
+  stopTitleMusic();
+  stopGameMusic();
+  // Show skip after 1.5s (cinematic touch)
+  setTimeout(() => splash.classList.add('show-skip'), 1500);
+  try {
+    video.muted = false;
+    video.currentTime = 0;
+    video.play();
+  } catch(e) {}
+}
+
+// Difficulty full-screen overlay
+function showDifficulty() {
+  const diff = document.getElementById('difficulty');
+  if (!diff) return;
+  diff.style.display = 'flex';
+  requestAnimationFrame(() => diff.classList.add('is-visible'));
+}
+
+function hideDifficulty() {
+  const diff = document.getElementById('difficulty');
+  if (!diff) return;
+  diff.classList.remove('is-visible');
+  setTimeout(() => { diff.style.display = 'none'; }, 250);
+}
+
+(function setupDifficultyOverlay(){
+  const diff = document.getElementById('difficulty');
+  if (!diff) return;
+  diff.addEventListener('click', (e) => {
+    const btn = e.target.closest('.diff-btn');
+    if (!btn) return;
+    mode = btn.getAttribute('data-mode') || 'normal';
+    const modeSel = document.getElementById('modeSelect');
+    if (modeSel) { modeSel.value = mode; modeSel.disabled = true; }
+    hideDifficulty();
+    showGame();  
+    // Start the game immediately after difficulty selection
+    resetGame(true);
+    loadRound();
+  });
+})();
+
+// Restart / Play Again helpers
+function resetGame(reshuffle = true) {
+  total = 0;
+  current = -1;
+  gameOver = false;
+  roundNumber = 0;
+  if (mode === 'practice') {
+    document.getElementById('total').textContent = 'N/A';
+  } else {
+  document.getElementById('total').textContent = total;
+  }
+  if (reshuffle) {
+    rounds = buildRounds();
+  }
+  document.getElementById('results').innerHTML = '';
+  document.getElementById('nextBtn').textContent = 'Next Round';
+  const restartBtnEl = document.getElementById('restartBtn');
+  if (restartBtnEl) restartBtnEl.style.display = 'none';
+}
+
+// Overload Next button to handle game-over state
+(function overrideNextBtn() {
+  const nextBtn = document.getElementById('nextBtn');
+  if (!nextBtn) return;
+  nextBtn.replaceWith(nextBtn.cloneNode(true));
+  const nb = document.getElementById('nextBtn');
+  nb.addEventListener('click', () => {
+    if (gameOver) {
+      resetGame(true);
+    }
+    loadRound();
+  });
+})();
+
+// Restart button
+(function setupRestart() {
+  const rb = document.getElementById('restartBtn');
+  if (!rb) return;
+  rb.addEventListener('click', () => {
+    resetGame(true);
+    loadRound();
+  });
+})();
+
+// Leaderboard generation and render
+function randomName() {
+  const first = ['Nyx','Riven','Kade','Vex','Astra','Nova','Jett','Sable','Kira','Dax','Hex','Rex','Mira','Lynx','Zane'];
+  const last  = ['Night','Blaze','Cipher','Shade','Strider','Storm','Fang','Volt','Crow','Ash','Viper','Ghost','Rune','Flux','Zephyr'];
+  return `${first[Math.floor(Math.random()*first.length)]} ${last[Math.floor(Math.random()*last.length)]}`;
+}
+
+function generateBots(maxScore, count = 12) {
+  const bots = [];
+  for (let i = 0; i < count; i++) {
+    const variance = Math.max(2000, Math.round(maxScore * 0.35));
+    const base = Math.round(maxScore * (0.4 + Math.random()*0.6));
+    const score = Math.max(0, Math.min(maxScore, base + Math.round((Math.random()-0.5) * variance)));
+    bots.push({ name: randomName(), score });
+  }
+  return bots;
+}
+
+function renderLeaderboard(playerScore, roundsCount, modeName) {
+  // Use fixed leaderboard
+  const fixedEntries = [
+    { name: 'Christina Xiao', score: 49862 },
+    { name: 'Charles He', score: 60759 },
+    { name: 'Aaron Bai', score: 77608 },
+    { name: 'Jiahe Wang', score: 66401 },
+  ];
+  // Insert player score if not already present, or highlight if matches
+  let entries = fixedEntries.map(e => ({ ...e }));
+  // If the player's score matches one of the fixed scores, highlight that row as 'You'
+  let playerInserted = false;
+  for (let entry of entries) {
+    if (entry.score === playerScore && !playerInserted) {
+      entry.isPlayer = true;
+      entry.name = 'You';
+      playerInserted = true;
+      break;
+    }
+  }
+  // If player's score is unique, insert in correct position
+  if (!playerInserted) {
+    entries.push({ name: 'You', score: playerScore, isPlayer: true });
+    entries.sort((a, b) => b.score - a.score);
+  }
+  const playerIndex = entries.findIndex(e => e.isPlayer);
+  const rank = playerIndex + 1;
+  const totalPlayers = entries.length;
+  const rows = entries.map((e, idx) => {
+    const highlight = e.isPlayer ? ' style="font-weight:bold; color:#dc143c;"' : '';
+    return `<tr${highlight}><td>${idx + 1}</td><td>${e.name}</td><td>${e.score}</td></tr>`;
+  }).join('');
+  const modeNote = (modeName === 'practice') ? `<div style="opacity:.8; font-size:12px; margin-top:4px;">Practice mode: scores are for comparison only.</div>` : '';
+  const html = `
+    <div class="leaderboard">
+      <div class="lb-head">Leaderboard</div>
+      <div class="lb-sub">You placed <strong>#${rank}</strong> out of ${totalPlayers}</div>
+      ${modeNote}
+      <table class="lb-table">
+        <thead><tr><th>#</th><th>Player</th><th>Score</th></tr></thead>
+        <tbody>${rows}</tbody>
+      </table>
+    </div>
+  `;
+  document.getElementById('results').innerHTML = html;
+}
+document.getElementById('menuFoot').textContent = `${DATA.length} artifacts • Unique order each run`;
+document.getElementById('creditsBtn').onclick = function() {
+  document.getElementById('creditsModal').style.display = 'flex';
+};
+document.getElementById('closeCredits').onclick = function() {
+  document.getElementById('creditsModal').style.display = 'none';
+};
+
+// --- Game Music Logic ---
+const GAME_TRACKS = [
+  'GameTrack/Game track 1.mp3',
+  'GameTrack/Game track 2.mp3',
+  'GameTrack/Game track 3.mp3',
+  'GameTrack/Game track 4.mp3',
+  'GameTrack/Game track 5.mp3',
+  'GameTrack/Game track 6.mp3',
+];
+let currentGameTrack = 0;
+let gameMusicInitialized = false;
+
+function playGameMusic() {
+  const audio = document.getElementById('gameMusic');
+  if (!audio) return;
+  if (!gameMusicInitialized) {
+    audio.addEventListener('ended', () => {
+      currentGameTrack = (currentGameTrack + 1) % GAME_TRACKS.length;
+      audio.src = GAME_TRACKS[currentGameTrack];
+      audio.play().catch(()=>{});
+    });
+    gameMusicInitialized = true;
+  }
+  audio.src = GAME_TRACKS[currentGameTrack];
+  audio.loop = false;
+  audio.volume = 0.7;
+  audio.currentTime = 0;
+  audio.play().catch(()=>{});
+}
+function stopGameMusic() {
+  const audio = document.getElementById('gameMusic');
+  if (!audio) return;
+  audio.pause();
+  audio.currentTime = 0;
+}
+function resetGameMusic() {
+  currentGameTrack = Math.floor(Math.random() * GAME_TRACKS.length);
+}
+// --- Title Music Logic (menu only) ---
+function playTitleMusic() {
+  const audio = document.getElementById('titleMusic');
+  if (!audio) return;
+  audio.loop = true;
+  audio.volume = 0.7;
+  audio.currentTime = 0;
+  audio.play().catch(()=>{});
+}
+function stopTitleMusic() {
+  const audio = document.getElementById('titleMusic');
+  if (!audio) return;
+  audio.pause();
+  audio.currentTime = 0;
+}
+// --- Start music on first user interaction ---
+(function setupFirstInteractionMusic(){
+  let started = false;
+  function startMusicOnce() {
+    if (started) return;
+    started = true;
+    // Do not auto-play any music; music is now context-specific
+    document.body.removeEventListener('click', startMusicOnce);
+    document.body.removeEventListener('keydown', startMusicOnce);
+    document.body.removeEventListener('touchstart', startMusicOnce);
+  }
+  document.body.addEventListener('click', startMusicOnce);
+  document.body.addEventListener('keydown', startMusicOnce);
+  document.body.addEventListener('touchstart', startMusicOnce);
+})();
+</script>
+</html>
